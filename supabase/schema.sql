@@ -350,6 +350,23 @@ $$;
 revoke all on function public.save_project_order(text[]) from public, anon;
 grant execute on function public.save_project_order(text[]) to authenticated;
 
+-- Expose the visibility of already-bundled projects without exposing private rows.
+create or replace function public.get_hidden_bundled_project_ids()
+returns table (project_id text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select projects.id
+  from public.projects
+  where projects.id in ('1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11')
+    and projects.is_published = false;
+$$;
+
+revoke all on function public.get_hidden_bundled_project_ids() from public;
+grant execute on function public.get_hidden_bundled_project_ids() to anon, authenticated;
+
 -- Section pencil editors use the existing admin-only RLS policies.
 alter table public.site_content enable row level security;
 alter table public.skill_groups enable row level security;

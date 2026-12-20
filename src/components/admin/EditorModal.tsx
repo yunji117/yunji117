@@ -11,6 +11,7 @@ export default function EditorModal({ title, headerActions, onClose, children }:
     document.body.style.overflow = 'hidden';
     panel.current?.focus();
     const keydown = (event: KeyboardEvent) => {
+      if (event.isComposing || event.keyCode === 229) return;
       if (event.key === 'Escape') { event.preventDefault(); close.current(); }
       if (event.key !== 'Tab') return;
       const elements = [...(panel.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href]') ?? [])].filter((element) => element.getClientRects().length);

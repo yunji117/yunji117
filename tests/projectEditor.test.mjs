@@ -14,7 +14,7 @@ const result = await build({
     export const editHtml = renderToStaticMarkup(React.createElement(ProjectEditor, { project: { id: 'saved', title: 'Saved project', description: '', shortDesc: '', image: 'https://example.com/cover.webp', category: 'personal', stack: [], overview: '', goal: '', difficulties: [], outputs: [] }, sortOrder: 1, onClose: noop, onSaved: noop }));
     export const chartHtml = renderToStaticMarkup(React.createElement(ProjectEditor, { project: { id: 'chart', title: 'Chart project', description: '', shortDesc: '', image: '', visualType: 'chart', chartPoints: [{ name: '기획', value: 20 }, { name: '완성', value: 90 }], category: 'personal', stack: [], overview: '', goal: '', difficulties: [], outputs: [] }, sortOrder: 1, onClose: noop, onSaved: noop }));
     export const tags = renderToStaticMarkup(React.createElement(TagInput, { label: '스택', hashtags: true, value: ['React', '#TypeScript'], onChange: noop }));
-    export const cropper = renderToStaticMarkup(React.createElement(CoverImageCropper, { src: 'cover.webp', initial: { x: 50, y: 50, scale: 1 }, onCancel: noop, onSave: noop }));
+    export const cropper = renderToStaticMarkup(React.createElement(CoverImageCropper, { src: 'cover.webp', initial: { x: 50, y: 50, scale: 1 }, onCancel: noop, onApply: noop }));
   ` },
   bundle: true, write: false, format: 'esm', platform: 'node', jsx: 'automatic',
   banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(process.cwd() + '/package.json');" },
@@ -58,11 +58,11 @@ test('project gallery images can be selected and dragged to reorder', () => {
   assert.match(html, /draggable="true"/);
   assert.match(html, /이미지를 클릭해 선택한 뒤, 원하는 위치로 드래그해 놓으세요/);
 });
-test('cover cropper explains direct gestures and exposes an explicit save action', () => {
+test('cover cropper explains direct gestures and exposes an apply action', () => {
   assert.match(cropper, /대표 이미지 드래그 및 확대·축소 영역/);
   assert.match(cropper, /Ctrl \+ 마우스 휠/);
   assert.match(cropper, /두 손가락 벌리기·모으기/);
-  assert.match(cropper, /대표 이미지 수정 저장/);
+  assert.match(cropper, /대표 이미지 위치 적용/);
   assert.match(cropper, /type="range"/);
 });
 test('editor offers image and chart representative-content options', () => {

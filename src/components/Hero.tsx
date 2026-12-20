@@ -5,9 +5,9 @@ import EditButton from './admin/EditButton';
 import yunjiAvatar from '../assets/img/hero-character.webp';
 import realYunjiAvatar from '../assets/img/real-yunji-profile.webp';
 import { defaultSiteContent } from '../lib/defaultPortfolio';
-import { fetchPublishedProjects, fetchSiteContent } from '../lib/portfolioApi';
+import { fetchSiteContent } from '../lib/portfolioApi';
 import type { PortfolioProject } from '../types/portfolio';
-import { fallbackProjects, getProjectCardText, getProjectThumbnail } from './ProjectSection';
+import { getProjectCardText, getProjectThumbnail } from './ProjectSection';
 import { getResumeUrl } from '../lib/contactLinks';
 import ProgressiveImage from './ProgressiveImage';
 import ProjectLineChart from './ProjectLineChart';
@@ -306,17 +306,30 @@ const Hero = ({
   onEdit,
   revision = 0,
   useRealProfile = false,
+  projects,
 }: {
   onEdit?: () => void;
   revision?: number;
   useRealProfile?: boolean;
+  projects: PortfolioProject[];
 }) => {
   const [content, setContent] = useState(defaultSiteContent);
-  const [portfolioProjects, setPortfolioProjects] = useState<PortfolioProject[]>(fallbackProjects);
   const { language, setLanguage } = useLanguageStore();
   const [careerRole, setCareerRole] = useState<CareerRole>('frontend');
   const [hasSelectedLanguage, setHasSelectedLanguage] = useState(false);
   const [visibleCharacters, setVisibleCharacters] = useState(0);
+  const selectedCopy = useMemo(() => {
+    const base = heroCopy[language];
+    const edited = (key: 'heroGreeting' | 'heroName' | 'heroDescription') => (
+      content[key] !== defaultSiteContent[key] ? content[key].trim() : ''
+    );
+    return {
+      ...base,
+      intro: edited('heroGreeting') || base.intro,
+      highlight: edited('heroName') || base.highlight,
+      statement: edited('heroDescription') || base.statement,
+    };
+  }, [content, language]);
 
   useEffect(() => {
     let isMounted = true;
@@ -333,38 +346,7 @@ const Hero = ({
   }, [revision]);
 
   useEffect(() => {
-    let isMounted = true;
-
-    fetchPublishedProjects()
-      .then((databaseProjects) => {
-        if (!isMounted || databaseProjects.length === 0) return;
-        setPortfolioProjects([
-          ...fallbackProjects.filter(
-            (fallbackProject) => !databaseProjects.some((project) => project.id === fallbackProject.id),
-          ),
-          ...databaseProjects,
-        ].map((project) => {
-          const bundledProject = fallbackProjects.find(
-            (item) => item.id === project.id || item.title === project.title,
-          );
-          const projectWithBundledThumbnail = {
-            ...project,
-            thumbnailUrl: project.thumbnailUrl ?? bundledProject?.thumbnailUrl,
-          };
-          return { ...projectWithBundledThumbnail, thumbnailUrl: getProjectThumbnail(projectWithBundledThumbnail) };
-        }));
-      })
-      .catch(() => {
-        // Keep the bundled projects visible when the remote portfolio is unavailable.
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    const copyLength = getCopyLength(heroCopy[language]);
+    const copyLength = getCopyLength(selectedCopy);
 
     if (hasSelectedLanguage || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setVisibleCharacters(copyLength);
@@ -382,9 +364,8 @@ const Hero = ({
     }, 42);
 
     return () => window.clearInterval(timer);
-  }, [hasSelectedLanguage, language]);
+  }, [hasSelectedLanguage, selectedCopy]);
 
-  const selectedCopy = heroCopy[language];
   const visibleCopy = useMemo(
     () => sliceCopy(selectedCopy, visibleCharacters),
     [selectedCopy, visibleCharacters],
@@ -396,14 +377,13 @@ const Hero = ({
   const selectedCareer = (language === 'ko' ? careerProfilesKo : careerProfilesEn)[careerRole];
   const selectedResumeUrl = getResumeUrl(content.contactItems, careerRole) ?? selectedCareer.resumeHref;
   const featuredProjects = useMemo(
-    () => selectFeaturedProjects(portfolioProjects, careerRole, selectedCareer.projects),
-    [portfolioProjects, careerRole, selectedCareer.projects],
+    () => selectFeaturedProjects(projects, careerRole, selectedCareer.projects),
+    [projects, careerRole, selectedCareer.projects],
   );
 
   const selectLanguage = (nextLanguage: Language) => {
     setLanguage(nextLanguage);
     setHasSelectedLanguage(true);
-    setVisibleCharacters(getCopyLength(heroCopy[nextLanguage]));
   };
 
   const handleScroll = () => {
@@ -638,12 +618,12 @@ const Hero = ({
               </div>
             </div>
 
-            <div className="mt-10">
+            {featuredProjects.length > 0 && <div className="mt-10">
               <div className="flex items-end justify-between gap-4">
                 <h3 className="text-xl font-extrabold text-gray-900 dark:text-white sm:text-2xl">
                   {language === 'ko' ? '대표 프로젝트' : 'Featured Projects'}
                 </h3>
-                <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">{language === 'ko' ? '대표 프로젝트 3개' : '3 selected projects'}</span>
+                <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">{language === 'ko' ? `대표 프로젝트 ${featuredProjects.length}개` : `${featuredProjects.length} selected`}</span>
               </div>
               <div className="mt-4 grid gap-4 md:grid-cols-3">
                 {featuredProjects.map((project, index) => {
@@ -715,7 +695,7 @@ const Hero = ({
                   );
                 })}
               </div>
-            </div>
+            </div>}
 
             <div className="mt-8 flex flex-col gap-3 border-t border-slate-200/80 pt-6 dark:border-white/10 sm:flex-row sm:flex-wrap">
               {selectedResumeUrl && (

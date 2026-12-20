@@ -104,6 +104,7 @@ const Header = ({ isAdmin, onOpenAdmin }: HeaderProps) => {
               {navigation.map((item) => (
                 <button key={item.id} type="button" onClick={() => handleNavClick(item.id)} className="flex min-h-12 w-full items-center rounded-xl px-4 text-left text-base font-semibold text-gray-800 hover:bg-cyan-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-500 dark:text-white dark:hover:bg-white/10">{item[language]}</button>
               ))}
+              {isAdmin && <button type="button" onClick={() => { closeMenu(true); onOpenAdmin(); }} className="flex min-h-12 w-full items-center rounded-xl px-4 text-left text-base font-semibold text-cyan-700 hover:bg-cyan-50 dark:text-cyan-300 dark:hover:bg-white/10">{language === 'ko' ? '관리자' : 'Admin'}</button>}
               <a href="https://github.com/yunji117" target="_blank" rel="noopener noreferrer" onClick={() => closeMenu()} className="flex min-h-12 w-full items-center gap-2 rounded-xl px-4 text-base font-semibold text-gray-800 hover:bg-violet-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-500 dark:text-white dark:hover:bg-white/10"><Github className="h-5 w-5" />GitHub</a>
             </motion.div>
           </motion.div>

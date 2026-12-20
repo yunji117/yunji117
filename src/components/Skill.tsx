@@ -4,9 +4,8 @@ import { motion, useReducedMotion, type Variants } from 'framer-motion';
 import { useInView } from 'react-intersection-observer';
 import { ArrowUpRight, ChevronDown, Code2, Database, LayoutTemplate, Palette } from 'lucide-react';
 import { defaultSkillGroups, defaultSiteContent } from '../lib/defaultPortfolio';
-import { fetchPublishedProjects, fetchSiteContent, fetchSkillGroups } from '../lib/portfolioApi';
+import { fetchSiteContent, fetchSkillGroups } from '../lib/portfolioApi';
 import type { PortfolioProject } from '../types/portfolio';
-import { fallbackProjects } from './ProjectSection';
 import { useLanguageStore } from '../store/languageStore';
 
 const coreSkillDescriptionsEn: Record<string, string> = {
@@ -83,13 +82,6 @@ const coreSkillOrder = ['React', 'TypeScript', 'Next.js', 'Tailwind CSS', 'Supab
 const normalizeTitle = (value: string) =>
   value.toLocaleLowerCase().replace(/[^a-z0-9가-힣]/g, '');
 
-const mergeProjects = (databaseProjects: PortfolioProject[]) => [
-  ...fallbackProjects.filter(
-    (fallbackProject) => !databaseProjects.some((project) => project.id === fallbackProject.id),
-  ),
-  ...databaseProjects,
-];
-
 const findProjectForSkill = (projects: PortfolioProject[], skill: CoreSkillDetail) => {
   const preferredTitle = normalizeTitle(skill.preferredProject);
   const preferred = projects.find((project) => {
@@ -105,11 +97,10 @@ const findProjectForSkill = (projects: PortfolioProject[], skill: CoreSkillDetai
   });
 };
 
-const Skill = ({ onEdit, revision = 0 }: { onEdit?: () => void; revision?: number }) => {
+const Skill = ({ onEdit, revision = 0, projects }: { onEdit?: () => void; revision?: number; projects: PortfolioProject[] }) => {
   const reduceMotion = useReducedMotion();
   const { language } = useLanguageStore();
   const [skills, setSkills] = useState(defaultSkillGroups);
-  const [portfolioProjects, setPortfolioProjects] = useState<PortfolioProject[]>(fallbackProjects);
   const [footerText, setFooterText] = useState(defaultSiteContent.skillsFooter);
   const { ref, inView } = useInView({ threshold: 0.05, triggerOnce: true });
 
@@ -127,16 +118,6 @@ const Skill = ({ onEdit, revision = 0 }: { onEdit?: () => void; revision?: numbe
         setFooterText(isLegacyFooter ? defaultSiteContent.skillsFooter : nextContent.skillsFooter);
       }
     });
-
-    fetchPublishedProjects()
-      .then((databaseProjects) => {
-        if (isMounted && databaseProjects.length > 0) {
-          setPortfolioProjects(mergeProjects(databaseProjects));
-        }
-      })
-      .catch(() => {
-        // Bundled projects remain available when the remote portfolio is unavailable.
-      });
 
     return () => {
       isMounted = false;
@@ -165,10 +146,10 @@ const Skill = ({ onEdit, revision = 0 }: { onEdit?: () => void; revision?: numbe
         .map((name) => {
           const detail = coreSkillDetails[name];
           if (!detail) return null;
-          return { name, ...detail, project: findProjectForSkill(portfolioProjects, detail) };
+          return { name, ...detail, project: findProjectForSkill(projects, detail) };
         })
         .filter((item): item is NonNullable<typeof item> => Boolean(item)),
-    [coreSkills, portfolioProjects],
+    [coreSkills, projects],
   );
 
   const openProject = (project: PortfolioProject) => {

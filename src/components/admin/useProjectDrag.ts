@@ -7,16 +7,20 @@ export function useProjectDrag(ids: string[], enabled: boolean, onDrop: (ids: st
   const gesture = useRef<{ id: string; x: number; y: number; timer: ReturnType<typeof setTimeout>; active: boolean; ids: string[]; element: HTMLElement; pointerId: number } | null>(null);
   const suppressClick = useRef(false);
   const reset = () => {
-    if (gesture.current) {
-      clearTimeout(gesture.current.timer);
-      if (gesture.current.element.hasPointerCapture(gesture.current.pointerId)) gesture.current.element.releasePointerCapture(gesture.current.pointerId);
+    const current = gesture.current;
+    gesture.current = null;
+    if (current) {
+      clearTimeout(current.timer);
+      if (current.element.hasPointerCapture(current.pointerId)) current.element.releasePointerCapture(current.pointerId);
     }
-    gesture.current = null; setDragged(null); setPreview(null);
+    setDragged(null);
+    setPreview(null);
   };
   useEffect(() => () => { if (gesture.current) clearTimeout(gesture.current.timer); }, []);
   const onPointerDown = (event: PointerEvent<HTMLElement>, id: string) => {
-    if (!enabled || event.button !== 0 || (event.target as HTMLElement).closest('button:not([data-drag-handle]), a, input')) return;
-    suppressClick.current = false;
+    if (event.isPrimary && !gesture.current) suppressClick.current = false;
+    const interactive = (event.target as Element).closest('button, a, input');
+    if (!enabled || !event.isPrimary || event.button !== 0 || gesture.current || (interactive && !interactive.matches('[data-drag-handle], [data-project-details]'))) return;
     const element = event.currentTarget;
     const pointerId = event.pointerId;
     const timer = setTimeout(() => {
@@ -28,7 +32,8 @@ export function useProjectDrag(ids: string[], enabled: boolean, onDrop: (ids: st
     gesture.current = { id, x: event.clientX, y: event.clientY, timer, active: false, ids: [...ids], element, pointerId };
   };
   const onPointerMove = (event: PointerEvent<HTMLElement>) => {
-    const current = gesture.current; if (!current) return;
+    const current = gesture.current;
+    if (!current || current.pointerId !== event.pointerId) return;
     if (!current.active) {
       if (Math.hypot(event.clientX - current.x, event.clientY - current.y) > 8) reset();
       return;
@@ -38,10 +43,17 @@ export function useProjectDrag(ids: string[], enabled: boolean, onDrop: (ids: st
     if (event.clientY < 90) window.scrollBy(0, -16);
     else if (event.clientY > window.innerHeight - 90) window.scrollBy(0, 16);
   };
-  const onPointerUp = () => {
+  const onPointerUp = (event: PointerEvent<HTMLElement>) => {
     const current = gesture.current;
-    if (current?.active && current.ids.join() !== ids.join()) onDrop(current.ids);
+    if (!current || current.pointerId !== event.pointerId) return;
+    if (current.active && current.ids.some((id, index) => id !== ids[index])) onDrop(current.ids);
     reset();
   };
-  return { dragged, preview, onPointerDown, onPointerMove, onPointerUp, onPointerCancel: reset, suppressClick };
+  const onPointerLeave = (event: PointerEvent<HTMLElement>) => {
+    if (gesture.current?.pointerId === event.pointerId && !gesture.current.active) reset();
+  };
+  const onPointerCancel = (event: PointerEvent<HTMLElement>) => {
+    if (gesture.current?.pointerId === event.pointerId) reset();
+  };
+  return { dragged, preview, onPointerDown, onPointerMove, onPointerUp, onPointerLeave, onPointerCancel, suppressClick };
 }

@@ -9,7 +9,7 @@ const result = await build({
   format: 'esm',
   platform: 'node',
 });
-const { mergePortfolioProjects } = await import(
+const { mergePortfolioProjects, mergePublicPortfolioProjects } = await import(
   `data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`
 );
 
@@ -48,4 +48,19 @@ test('database content wins while an invalid empty cover falls back to the bundl
   const incomplete = mergePortfolioProjects([fallback], [project('1', '', { title: 'Saved' })])[0];
   assert.equal(incomplete.image, '/one.svg');
   assert.equal(incomplete.thumbnailUrl, '/one-thumb.webp');
+});
+
+test('a hidden bundled project is excluded even though its private row is unavailable', () => {
+  const fallback = [project('1', '/one.svg'), project('2', '/two.svg')];
+  const published = [project('custom', 'https://cdn.example/custom.webp')];
+
+  assert.deepEqual(mergePublicPortfolioProjects(fallback, published, ['1']).map(({ id }) => id), ['2', 'custom']);
+  assert.deepEqual(mergePublicPortfolioProjects(fallback, published, []).map(({ id }) => id), ['1', '2', 'custom']);
+});
+
+test('saving an empty case-study list clears bundled content while retaining unspecified fields', () => {
+  const fallback = [project('1', '/one.svg', { caseStudy: { role: 'Design', features: ['Original feature'] } })];
+  const database = [project('1', '/one.svg', { caseStudy: { features: [] } })];
+
+  assert.deepEqual(mergePortfolioProjects(fallback, database)[0].caseStudy, { role: 'Design', features: [] });
 });

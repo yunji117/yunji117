@@ -21,6 +21,7 @@ export function mergePortfolioProjects(
       ...fallback,
       ...saved,
       image,
+      caseStudy: fallback.caseStudy ? { ...fallback.caseStudy, ...saved.caseStudy } : saved.caseStudy,
       thumbnailUrl:
         image === fallback.image
           ? saved.thumbnailUrl ?? fallback.thumbnailUrl
@@ -29,4 +30,14 @@ export function mergePortfolioProjects(
   });
 
   return [...mergedFallbacks, ...databaseProjects.filter((project) => databaseById.has(project.id))];
+}
+
+export function mergePublicPortfolioProjects(
+  bundled: PortfolioProject[],
+  published: PortfolioProject[],
+  hiddenBundledIds: string[],
+): PortfolioProject[] {
+  const hidden = new Set(hiddenBundledIds);
+  return mergePortfolioProjects(bundled, published)
+    .filter((project) => !hidden.has(project.id) && project.isPublished !== false);
 }

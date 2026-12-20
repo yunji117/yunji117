@@ -13,7 +13,9 @@ const TagInput = ({ label, value, onChange, placeholder, hashtags = false }: Tag
   const [draft, setDraft] = useState('');
 
   const addTag = () => {
-    const tags = hashtags ? draft.split(/[\s#]+/).map((tag) => tag.replace(/^#+/, '').trim()).filter(Boolean) : [draft.trim()].filter(Boolean);
+    const tags = (hashtags ? draft.trim().split(/\s+(?=#)/).map((tag) => tag.replace(/^#+/, '')) : [draft])
+      .map((tag) => tag.trim())
+      .filter(Boolean);
     if (tags.length) onChange([...new Set([...value, ...tags])]);
     setDraft('');
   };
@@ -23,8 +25,7 @@ const TagInput = ({ label, value, onChange, placeholder, hashtags = false }: Tag
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.nativeEvent.isComposing) return;
-    if (event.key !== 'Enter' && !(hashtags && event.key === ' ')) return;
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === 229) return;
     event.preventDefault();
     addTag();
   };

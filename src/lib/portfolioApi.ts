@@ -49,21 +49,15 @@ const asProjectChartPoints = (value: unknown): ProjectChartPoint[] => {
 const asProjectCaseStudy = (value: unknown): ProjectCaseStudy | undefined => {
   if (!value || typeof value !== 'object') return undefined;
   const item = value as Record<string, unknown>;
-  const text = (key: string) => typeof item[key] === 'string' ? item[key] as string : undefined;
-
-  return {
-    period: text('period'),
-    projectType: text('projectType'),
-    role: text('role'),
-    contribution: text('contribution'),
-    deploymentStatus: text('deploymentStatus'),
-    keyOutcome: text('keyOutcome'),
-    responsibilities: asStringList(item.responsibilities),
-    features: asStringList(item.features),
-    decisions: asStringList(item.decisions),
-    results: asStringList(item.results),
-    retrospective: text('retrospective'),
-  };
+  const caseStudy: ProjectCaseStudy = {};
+  for (const key of ['period', 'projectType', 'role', 'contribution', 'deploymentStatus', 'keyOutcome', 'retrospective'] as const) {
+    const field = item[key];
+    if (typeof field === 'string') caseStudy[key] = field;
+  }
+  for (const key of ['responsibilities', 'features', 'decisions', 'results'] as const) {
+    if (Array.isArray(item[key])) caseStudy[key] = asStringList(item[key]);
+  }
+  return caseStudy;
 };
 
 const asAboutHighlights = (value: unknown): AboutHighlight[] => {
@@ -278,6 +272,13 @@ export const fetchPublishedProjects = async (): Promise<PortfolioProject[]> => {
   return ((data ?? []) as ProjectRow[]).map(rowToProject);
 };
 
+export const fetchHiddenBundledProjectIds = async (): Promise<string[]> => {
+  if (!supabase) return [];
+  const { data, error } = await supabase.rpc('get_hidden_bundled_project_ids');
+  if (error) throw error;
+  return (data ?? []).map((row: { project_id: string }) => row.project_id);
+};
+
 export const fetchAdminProjects = async (): Promise<PortfolioProject[]> => {
   if (!supabase) return [];
 
@@ -484,8 +485,7 @@ export const fetchProjectOrder = async (): Promise<string[]> => {
   if (!error) return (data ?? []).map((row) => row.project_id);
   if (!isMissingProjectOrderSchema(error)) throw error;
 
-  // Older deployments predate project_order. All current projects also have a
-  // sort_order column, so keep reordering usable until the migration is applied.
+  // Older deployments store their existing order directly on project rows.
   const { data: projects, error: projectError } = await supabase
     .from('projects')
     .select('id, sort_order')
@@ -499,16 +499,6 @@ export const fetchProjectOrder = async (): Promise<string[]> => {
 };
 export const saveProjectOrder = async (ids: string[]) => {
   if (!supabase) throw new Error('Supabase 연결이 필요합니다.');
-  const client = supabase;
-  const { error } = await client.rpc('save_project_order', { project_ids: ids });
-  if (!error) return;
-  if (!isMissingProjectOrderSchema(error)) throw error;
-
-  // Compatibility path for an existing production database where the
-  // project_order migration has not yet been installed.
-  const results = await Promise.all(
-    ids.map((id, sortOrder) => client.from('projects').update({ sort_order: sortOrder }).eq('id', id)),
-  );
-  const updateError = results.find((result) => result.error)?.error;
-  if (updateError) throw updateError;
+  const { error } = await supabase.rpc('save_project_order', { project_ids: ids });
+  if (error) throw error;
 };

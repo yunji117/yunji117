@@ -6,7 +6,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion';
 import { useInView } from 'react-intersection-observer';
 import { X, ExternalLink, Github, GripVertical, ArrowUp, ArrowDown, ArrowLeft, ArrowRight } from 'lucide-react';
-import { fetchPublishedProjects, fetchAdminProjects, fetchProjectCategories, defaultCategories, fetchProjectOrder, saveProjectOrder } from '../lib/portfolioApi';
+import { fetchAdminProjects, fetchProjectCategories, defaultCategories, fetchProjectOrder, saveProjectOrder } from '../lib/portfolioApi';
 import type { PortfolioProject, ProjectCaseStudy, ProjectCategory, ProjectFilter } from '../types/portfolio';
 import ProgressiveImage from './ProgressiveImage';
 import ProjectLineChart from './ProjectLineChart';
@@ -84,9 +84,10 @@ const projectCardEnglish: Record<string, { title: string; shortDesc: string }> =
 // eslint-disable-next-line react-refresh/only-export-components
 export const getProjectCardText = (project: PortfolioProject, language: 'ko' | 'en') => {
   const englishCopy = language === 'en' ? projectCardEnglish[project.id] : undefined;
+  const bundled = englishCopy && fallbackProjects.find((item) => item.id === project.id);
   return {
-    title: englishCopy?.title ?? project.title,
-    shortDesc: englishCopy?.shortDesc ?? project.shortDesc,
+    title: englishCopy && bundled?.title === project.title ? englishCopy.title : project.title,
+    shortDesc: englishCopy && bundled?.shortDesc === project.shortDesc ? englishCopy.shortDesc : project.shortDesc,
   };
 };
 
@@ -464,43 +465,25 @@ const businessWebsiteCaseStudy: ProjectCaseStudy = {
   retrospective: '비즈니스 웹사이트에서는 화려한 효과보다 정보의 우선순위와 탐색 흐름이 중요하다는 점을 배웠습니다. 이후에는 실제 사용자 행동 데이터를 바탕으로 섹션 순서와 전환 효과를 검증하고 싶습니다.',
 };
 
-const getCaseStudy = (project: PortfolioProject): ProjectCaseStudy => {
-  const localCaseStudy = fallbackProjects.find((item) => item.title === project.title)?.caseStudy
-    ?? (project.title.toLowerCase() === 'business website' ? businessWebsiteCaseStudy : undefined);
-  const savedCaseStudy = project.caseStudy;
-  const textValue = (key: keyof ProjectCaseStudy) => {
-    const saved = savedCaseStudy?.[key];
-    const local = localCaseStudy?.[key];
-    return typeof saved === 'string' && saved.trim() ? saved : typeof local === 'string' ? local : undefined;
-  };
-  const listValue = (key: 'responsibilities' | 'features' | 'decisions' | 'results') => {
-    const saved = savedCaseStudy?.[key];
-    return saved?.length ? saved : localCaseStudy?.[key];
-  };
-
-  return {
-    period: textValue('period'),
-    projectType: textValue('projectType'),
-    role: textValue('role'),
-    contribution: textValue('contribution'),
-    deploymentStatus: textValue('deploymentStatus'),
-    keyOutcome: textValue('keyOutcome'),
-    responsibilities: listValue('responsibilities'),
-    features: listValue('features'),
-    decisions: listValue('decisions'),
-    results: listValue('results'),
-    retrospective: textValue('retrospective'),
-  };
-};
+const getCaseStudy = (project: PortfolioProject): ProjectCaseStudy | undefined => (
+  project.title.toLowerCase() === 'business website'
+    ? { ...businessWebsiteCaseStudy, ...project.caseStudy }
+    : project.caseStudy
+);
 
 interface ProjectSectionProps {
   isAdmin: boolean;
+  publicProjects: PortfolioProject[];
+  publicProjectsError: string;
+  onRetryPublicProjects: () => void;
+  onProjectSaved: (project: PortfolioProject) => void;
 }
 
-const ProjectSection = ({ isAdmin }: ProjectSectionProps) => {
+const ProjectSection = ({ isAdmin, publicProjects, publicProjectsError, onRetryPublicProjects, onProjectSaved }: ProjectSectionProps) => {
   const { language } = useLanguageStore();
   const [editor, setEditor] = useState<PortfolioProject | 'new' | null>(null);
   const [order, setOrder] = useState<string[]>([]);
+  const [orderReady, setOrderReady] = useState(false);
   const [orderSaving, setOrderSaving] = useState(false);
   const [orderError, setOrderError] = useState('');
   const [loadError, setLoadError] = useState('');
@@ -521,6 +504,9 @@ const ProjectSection = ({ isAdmin }: ProjectSectionProps) => {
   const viewerSwipeHandledUntilRef = useRef(0);
   const modalRef = useRef<HTMLDivElement>(null);
   const modalCloseRef = useRef<HTMLButtonElement>(null);
+  const viewerRef = useRef<HTMLDivElement>(null);
+  const viewerCloseRef = useRef<HTMLButtonElement>(null);
+  const viewerTriggerRef = useRef<HTMLButtonElement | null>(null);
   const lastFocusedRef = useRef<HTMLElement | null>(null);
   const projectTriggerRefs = useRef(new Map<string, HTMLButtonElement>());
   const viewerMessageTimerRef = useRef<number | null>(null);
@@ -533,19 +519,21 @@ const ProjectSection = ({ isAdmin }: ProjectSectionProps) => {
     triggerOnce: true,
   });
 
+  const isViewerOpen = selectedImage !== null;
+  const shouldLockScroll = selectedProject !== null || isViewerOpen;
   useEffect(() => {
-    const shouldLockScroll = selectedProject !== null || selectedImage !== null;
+    if (!shouldLockScroll) return;
     const { body } = document;
     const previousOverflow = body.style.overflow;
-
-    if (shouldLockScroll) {
-      body.style.overflow = 'hidden';
-    }
-
+    body.style.overflow = 'hidden';
     return () => {
       body.style.overflow = previousOverflow;
     };
-  }, [selectedProject, selectedImage]);
+  }, [shouldLockScroll]);
+
+  const closeImageViewer = useCallback(() => {
+    setSelectedImage(null);
+  }, []);
 
   const showViewerMessage = useCallback((message: string) => {
     if (viewerMessageTimerRef.current !== null) window.clearTimeout(viewerMessageTimerRef.current);
@@ -577,6 +565,7 @@ const ProjectSection = ({ isAdmin }: ProjectSectionProps) => {
     const openProject = (event: Event) => {
       const project = (event as CustomEvent<PortfolioProject>).detail;
       if (project) {
+        viewerTriggerRef.current = null;
         lastFocusedRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         setSelectedProject(project);
       }
@@ -586,29 +575,39 @@ const ProjectSection = ({ isAdmin }: ProjectSectionProps) => {
     return () => window.removeEventListener('portfolio:open-project', openProject);
   }, []);
 
+  const selectedProjectId = selectedProject?.id;
+  useEffect(() => {
+    if (!selectedProjectId) return;
+    const frame = window.requestAnimationFrame(() => {
+      const focus = isViewerOpen ? viewerCloseRef.current : viewerTriggerRef.current ?? modalCloseRef.current;
+      focus?.focus();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [isViewerOpen, selectedProjectId]);
+
   useEffect(() => {
     if (!selectedProject) return;
-    if (!selectedImage) window.requestAnimationFrame(() => modalCloseRef.current?.focus());
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        if (selectedImage) {
-          setSelectedImage(null);
-          window.requestAnimationFrame(() => modalCloseRef.current?.focus());
+        if (isViewerOpen) {
+          closeImageViewer();
         } else {
           setSelectedProject(null);
           window.requestAnimationFrame(() => lastFocusedRef.current?.focus());
         }
         return;
       }
-      if (selectedImage && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+      if (isViewerOpen && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
         event.preventDefault();
         moveViewer(event.key === 'ArrowLeft' ? -1 : 1);
         return;
       }
-      if (event.key !== 'Tab' || !modalRef.current || selectedImage) return;
-      const focusable = Array.from(modalRef.current.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'));
-      if (!focusable.length) { event.preventDefault(); modalRef.current.focus(); return; }
+      if (event.key !== 'Tab') return;
+      const panel = isViewerOpen ? viewerRef.current : modalRef.current;
+      if (!panel) return;
+      const focusable = Array.from(panel.querySelectorAll<HTMLElement>('button:not(:disabled), a[href]')).filter((element) => element.getClientRects().length > 0);
+      if (!focusable.length) { event.preventDefault(); panel.focus(); return; }
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
@@ -617,7 +616,7 @@ const ProjectSection = ({ isAdmin }: ProjectSectionProps) => {
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [moveViewer, selectedProject, selectedImage]);
+  }, [closeImageViewer, isViewerOpen, moveViewer, selectedProject]);
 
   useEffect(() => {
     let isMounted = true;
@@ -625,12 +624,15 @@ const ProjectSection = ({ isAdmin }: ProjectSectionProps) => {
     fetchProjectCategories().then((items) => { if (isMounted) setCategories(items); }).catch(console.warn);
 
     const loadProjects = async () => {
-      setDatabaseProjects(null);
       setLoadError('');
+      if (!isAdmin) {
+        setDatabaseProjects(null);
+        return;
+      }
 
       for (let attempt = 0; attempt < 2; attempt += 1) {
         try {
-          const nextProjects = await (isAdmin ? fetchAdminProjects() : fetchPublishedProjects());
+          const nextProjects = await fetchAdminProjects();
           if (isMounted) {
             setDatabaseProjects(nextProjects);
             setLoadError('');
@@ -650,7 +652,6 @@ const ProjectSection = ({ isAdmin }: ProjectSectionProps) => {
     };
 
     void loadProjects();
-    fetchProjectOrder().then((ids) => { if (isMounted) { setOrder(ids); setOrderError(''); } }).catch((error) => { if (isMounted && isAdmin) setOrderError(portfolioErrorMessage(error, '프로젝트 순서를 불러오지 못했습니다.')); });
 
     return () => {
       isMounted = false;
@@ -661,18 +662,33 @@ const ProjectSection = ({ isAdmin }: ProjectSectionProps) => {
     if (isAdmin) setActiveCategory('all');
   }, [isAdmin]);
 
-  const mergedProjects = mergePortfolioProjects(fallbackProjects, databaseProjects ?? [])
-    .map((project) => ({ ...project, thumbnailUrl: getProjectThumbnail(project) }));
-  const visibleProjects = sortProjects(mergedProjects, order);
+  useEffect(() => {
+    let active = true;
+    setOrderReady(false);
+    fetchProjectOrder().then((ids) => {
+      if (!active) return;
+      setOrder(ids);
+      setOrderError('');
+      setOrderReady(true);
+    }).catch((error) => {
+      if (active && isAdmin) setOrderError(portfolioErrorMessage(error, '프로젝트 순서를 불러오지 못했습니다.'));
+    });
+    return () => { active = false; };
+  }, [isAdmin, reload]);
+
+  const canEditProjects = isAdmin && databaseProjects !== null && !loadError;
+  const canReorder = canEditProjects && activeCategory === 'all' && orderReady && !orderSaving;
+  const projects = isAdmin && databaseProjects ? mergePortfolioProjects(fallbackProjects, databaseProjects) : publicProjects;
+  const visibleProjects = sortProjects(projects, order);
   const persistOrder = async (ids: string[]) => {
     const previous = order; setOrder(ids); setOrderSaving(true); setOrderError('');
     try { await saveProjectOrder(ids); }
     catch (error) { setOrder(previous); setOrderError(portfolioErrorMessage(error, '순서 저장에 실패해 원래 순서로 복구했습니다.')); }
     finally { setOrderSaving(false); }
   };
-  const drag = useProjectDrag(visibleProjects.map((item) => item.id), isAdmin && activeCategory === 'all' && !orderSaving && !loadError, (ids) => void persistOrder(ids));
+  const drag = useProjectDrag(visibleProjects.map((item) => item.id), canReorder, (ids) => void persistOrder(ids));
   const arrangedProjects = drag.preview ? sortProjects(visibleProjects, drag.preview) : visibleProjects;
-  visibleProjects.forEach(({ category }) => {
+  [...visibleProjects, ...(selectedProject ? [selectedProject] : [])].forEach(({ category }) => {
     if (!categoryMeta[category]) categoryMeta[category] = { label: category, tabLabel: category, badgeClass: 'bg-blue-500/20 text-blue-600 dark:text-blue-400' };
   });
   const projectFilters = ['all', ...Object.keys(categoryMeta)];
@@ -688,18 +704,22 @@ const ProjectSection = ({ isAdmin }: ProjectSectionProps) => {
     return categoryMeta[category].label;
   };
 
-  const openImageViewer = (image: string, images: string[] = [image]) => {
+  const openImageViewer = (trigger: HTMLButtonElement, image: string, images: string[] = [image]) => {
+    viewerTriggerRef.current = trigger;
     setViewerImages(images.length ? images : [image]);
     setViewerMessage('');
     setSelectedImage(image);
   };
 
   const openProjectDetails = (project: PortfolioProject, trigger?: HTMLElement) => {
+    viewerTriggerRef.current = null;
     lastFocusedRef.current = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : projectTriggerRefs.current.get(project.id) ?? null);
     setSelectedProject(project);
   };
 
   const closeProjectDetails = () => {
+    viewerTriggerRef.current = null;
+    setSelectedImage(null);
     setSelectedProject(null);
     window.requestAnimationFrame(() => lastFocusedRef.current?.focus());
   };
@@ -791,10 +811,13 @@ const ProjectSection = ({ isAdmin }: ProjectSectionProps) => {
   };
 
   const selectedCaseStudy = selectedProject ? getCaseStudy(selectedProject) : undefined;
-  const selectedEnglishCopy = selectedProject ? projectDetailEnglish[selectedProject.id] : undefined;
-  const selectedDisplayTitle = selectedProject && language === 'en'
-    ? projectCardEnglish[selectedProject.id]?.title ?? selectedProject.title
-    : selectedProject?.title;
+  const selectedDisplayTitle = selectedProject && getProjectCardText(selectedProject, language).title;
+  const bundledDetails = language === 'en' && selectedProject ? fallbackProjects.find((item) => item.id === selectedProject.id) : undefined;
+  const selectedDetailText = (key: 'description' | 'overview' | 'goal') => {
+    if (!selectedProject) return '';
+    const value = selectedProject[key];
+    return bundledDetails?.[key] === value ? projectDetailEnglish[selectedProject.id]?.[key] ?? value : value;
+  };
   const caseStudySummary = selectedProject && selectedCaseStudy
     ? [
         [language === 'ko' ? '프로젝트 기간' : 'Period', selectedCaseStudy.period ?? (language === 'ko' ? '정보 업데이트 예정' : 'To be updated')],
@@ -854,10 +877,11 @@ const ProjectSection = ({ isAdmin }: ProjectSectionProps) => {
             ))}
           </motion.div>
 
-          {(isAdmin || loadError) && <div className="space-y-2 text-center text-sm text-gray-500">
+          {(isAdmin || publicProjectsError) && <div className="space-y-2 text-center text-sm text-gray-500">
             {isAdmin && <p>카드를 길게 누른 채 드래그하세요. 모바일에서는 카드의 이동 손잡이를 사용하세요. {activeCategory !== 'all' && '순서 변경은 All Projects에서 가능합니다.'}</p>}
             {orderSaving && <p role="status">순서 저장 중…</p>}
-            {(orderError || loadError) && <p role="alert" className="text-red-500">{loadError || orderError} <button className="underline" onClick={() => setReload((value) => value + 1)}>다시 확인</button></p>}
+            {isAdmin && (orderError || loadError) && <p role="alert" className="text-red-500">{loadError || orderError} <button className="underline" onClick={() => setReload((value) => value + 1)}>다시 확인</button></p>}
+            {publicProjectsError && <p role="alert" className="text-red-500">{publicProjectsError} <button className="underline" onClick={onRetryPublicProjects}>다시 확인</button></p>}
           </div>}
           {/* 프로젝트 그리드 */}
           <motion.div
@@ -878,28 +902,32 @@ const ProjectSection = ({ isAdmin }: ProjectSectionProps) => {
                   onPointerDown={(event) => drag.onPointerDown(event, project.id)}
                   onPointerMove={drag.onPointerMove}
                   onPointerUp={drag.onPointerUp}
+                  onPointerLeave={drag.onPointerLeave}
                   onPointerCancel={drag.onPointerCancel}
+                  onLostPointerCapture={drag.onPointerCancel}
                   onContextMenu={(event) => { if (isAdmin) event.preventDefault(); }}
                   style={{ outline: drag.dragged === project.id ? '3px solid #06b6d4' : undefined }}
                   className="relative glass rounded-2xl overflow-hidden bg-white/85 border border-slate-200/80 shadow-lg shadow-slate-200/60 hover:shadow-2xl dark:bg-transparent dark:border-white/10 dark:shadow-none dark:hover:shadow-cyan-500/30 transition-all duration-300"
                 >
-                  {isAdmin && <>
-                    <EditButton label={project.title} onClick={() => setEditor(project)} />
+                  {canEditProjects && <>
+                    <EditButton label={project.title} onClick={() => setEditor({ ...project, caseStudy: getCaseStudy(project) })} />
+                    {project.isPublished === false && <span className="absolute bottom-3 right-3 z-10 rounded-full bg-slate-700 px-3 py-1 text-xs font-semibold text-white">비공개</span>}
                     {activeCategory === 'all' && <div className="absolute left-3 top-3 z-20 flex rounded-full bg-white/95 p-1 text-gray-700 shadow">
-                      <button type="button" data-drag-handle aria-label={`${project.title} 길게 눌러 이동`} disabled={orderSaving || Boolean(loadError)} style={{ touchAction: 'none' }} className="cursor-grab rounded-full p-2 active:cursor-grabbing" onClick={(event) => event.stopPropagation()}><GripVertical className="h-4 w-4" /></button>
+                      <button type="button" data-drag-handle aria-label={`${project.title} 길게 눌러 이동`} disabled={!canReorder} style={{ touchAction: 'none' }} className="cursor-grab rounded-full p-2 active:cursor-grabbing" onClick={(event) => event.stopPropagation()}><GripVertical className="h-4 w-4" /></button>
                       {[[-1, ArrowUp, '앞으로'], [1, ArrowDown, '뒤로']].map(([offset, Icon, label]) => {
                         const position = visibleProjects.findIndex((item) => item.id === project.id);
                         const target = visibleProjects[position + Number(offset)];
                         const MoveIcon = Icon as typeof ArrowUp;
-                        return <button type="button" key={String(label)} aria-label={`${project.title} ${label} 이동`} disabled={!target || orderSaving || Boolean(loadError)} className="rounded-full p-2 disabled:opacity-25" onClick={(event) => { event.stopPropagation(); if (target) void persistOrder(moveProject(visibleProjects.map((item) => item.id), project.id, target.id)); }}><MoveIcon className="h-4 w-4" /></button>;
+                        return <button type="button" key={String(label)} aria-label={`${project.title} ${label} 이동`} disabled={!target || !canReorder} className="rounded-full p-2 disabled:opacity-25" onClick={(event) => { event.stopPropagation(); if (target) void persistOrder(moveProject(visibleProjects.map((item) => item.id), project.id, target.id)); }}><MoveIcon className="h-4 w-4" /></button>;
                       })}
                     </div>}
                   </>}
                   <button
                     ref={(element) => { if (element) projectTriggerRefs.current.set(project.id, element); else projectTriggerRefs.current.delete(project.id); }}
                     type="button"
+                    data-project-details
                     aria-label={`${displayTitle} ${language === 'ko' ? '프로젝트 상세 보기' : 'project details'}`}
-                    onClick={(event) => { if (drag.suppressClick.current) { drag.suppressClick.current = false; return; } openProjectDetails(project, event.currentTarget); }}
+                    onClick={(event) => { if (event.detail > 0 && drag.suppressClick.current) { drag.suppressClick.current = false; return; } openProjectDetails(project, event.currentTarget); }}
                     className="group flex h-full w-full flex-col text-left focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-cyan-500"
                   >
                   {/* 프로젝트 이미지 */}
@@ -982,7 +1010,8 @@ const ProjectSection = ({ isAdmin }: ProjectSectionProps) => {
                   variants={projectCardVariants}
                   whileHover="hover"
                   onClick={() => setEditor('new')}
-                  className="flex min-h-[23rem] flex-col items-center justify-center rounded-2xl border-2 border-dashed border-cyan-300/70 bg-cyan-50/50 text-cyan-600 transition-colors hover:bg-cyan-100/70 dark:border-cyan-400/30 dark:bg-cyan-500/5 dark:text-cyan-300 dark:hover:bg-cyan-500/10"
+                  disabled={!canEditProjects}
+                  className="flex min-h-[23rem] flex-col items-center justify-center rounded-2xl border-2 border-dashed border-cyan-300/70 bg-cyan-50/50 text-cyan-600 transition-colors hover:bg-cyan-100/70 disabled:opacity-50 dark:border-cyan-400/30 dark:bg-cyan-500/5 dark:text-cyan-300 dark:hover:bg-cyan-500/10"
                 >
                   <span className="flex h-16 w-16 items-center justify-center rounded-full bg-cyan-500 text-4xl font-light text-white shadow-lg shadow-cyan-500/25">
                     +
@@ -1001,8 +1030,12 @@ const ProjectSection = ({ isAdmin }: ProjectSectionProps) => {
           category={activeCategory === 'all' ? 'personal' : activeCategory}
           sortOrder={Math.max(0, ...visibleProjects.map((item) => item.sortOrder ?? (Number(item.id) || 0))) + 1}
           onClose={() => setEditor(null)}
-          onPersisted={(project) => setDatabaseProjects((items) => [...(items ?? []).filter((item) => item.id !== project.id), project])}
-          onSaved={(project) => { setDatabaseProjects((items) => [...(items ?? []).filter((item) => item.id !== project.id), project]); setEditor(null); setReload((value) => value + 1); }}
+          onSaved={(project) => {
+            setDatabaseProjects((items) => [...(items ?? []).filter((item) => item.id !== project.id), project]);
+            setEditor(null);
+            setReload((value) => value + 1);
+            onProjectSaved(project);
+          }}
         />}
       </Suspense>
       {/* 프로젝트 상세 모달 */}
@@ -1020,6 +1053,7 @@ const ProjectSection = ({ isAdmin }: ProjectSectionProps) => {
               role="dialog"
               aria-modal="true"
               aria-labelledby="project-modal-title"
+              inert={isViewerOpen}
               tabIndex={-1}
               variants={modalVariants}
               initial="hidden"
@@ -1048,7 +1082,7 @@ const ProjectSection = ({ isAdmin }: ProjectSectionProps) => {
                     <ProjectLineChart key={selectedProject.id} points={selectedProject.chartPoints ?? []} animated />
                   </div>
                 ) : selectedProject.image && (
-                  <button type="button" aria-label={`${selectedProject.title} 대표 이미지 확대 보기`} className="mb-6 block h-64 w-full overflow-hidden rounded-xl" onClick={() => openImageViewer(selectedProject.image)}>
+                  <button type="button" aria-label={`${selectedProject.title} 대표 이미지 확대 보기`} className="mb-6 block h-64 w-full overflow-hidden rounded-xl" onClick={(event) => openImageViewer(event.currentTarget, selectedProject.image)}>
                     <img
                       src={selectedProject.image}
                       alt={selectedProject.title}
@@ -1101,22 +1135,22 @@ const ProjectSection = ({ isAdmin }: ProjectSectionProps) => {
                   </section>
                 )}
 
-                {(language === 'en' ? selectedEnglishCopy?.description : selectedProject.description) && (
+                {selectedDetailText('description') && (
                   <p className="whitespace-pre-wrap text-lg leading-relaxed text-gray-700 dark:text-gray-300">
-                    {language === 'en' ? selectedEnglishCopy?.description : selectedProject.description}
+                    {selectedDetailText('description')}
                   </p>
                 )}
 
                 <section>
                   <p className="mb-2 text-sm font-bold tracking-[0.18em] text-cyan-600 dark:text-cyan-300">01</p>
                   <h3 className="mb-3 text-2xl font-bold text-gray-900 dark:text-white">{language === 'ko' ? '프로젝트 배경과 문제' : 'Background & Problem'}</h3>
-                  <p className="leading-relaxed text-gray-700 dark:text-gray-300">{language === 'en' ? selectedEnglishCopy?.overview ?? selectedProject.overview : selectedProject.overview}</p>
+                  <p className="leading-relaxed text-gray-700 dark:text-gray-300">{selectedDetailText('overview')}</p>
                 </section>
 
                 <section>
                   <p className="mb-2 text-sm font-bold tracking-[0.18em] text-cyan-600 dark:text-cyan-300">02</p>
                   <h3 className="mb-3 text-2xl font-bold text-gray-900 dark:text-white">{language === 'ko' ? '목표' : 'Goal'}</h3>
-                  <p className="leading-relaxed text-gray-700 dark:text-gray-300">{language === 'en' ? selectedEnglishCopy?.goal ?? selectedProject.goal : selectedProject.goal}</p>
+                  <p className="leading-relaxed text-gray-700 dark:text-gray-300">{selectedDetailText('goal')}</p>
                 </section>
 
                 {language === 'ko' && (selectedCaseStudy?.role || Boolean(selectedCaseStudy?.responsibilities?.length)) && (
@@ -1184,7 +1218,7 @@ const ProjectSection = ({ isAdmin }: ProjectSectionProps) => {
                     {selectedProject.challengeImages && selectedProject.challengeImages.length > 0 && (
                       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
                         {selectedProject.challengeImages.map((img, idx) => (
-                          <button key={img} type="button" className="overflow-hidden rounded-lg bg-gray-100 shadow-lg transition-all duration-300 hover:scale-[1.02] hover:shadow-xl dark:bg-gray-800 dark:hover:shadow-cyan-500/30" onClick={() => openImageViewer(img)}>
+                          <button key={img} type="button" className="overflow-hidden rounded-lg bg-gray-100 shadow-lg transition-all duration-300 hover:scale-[1.02] hover:shadow-xl dark:bg-gray-800 dark:hover:shadow-cyan-500/30" onClick={(event) => openImageViewer(event.currentTarget, img)}>
                             <img src={img} alt={`문제 해결 과정 ${idx + 1}`} width={800} height={500} loading="lazy" decoding="async" className="h-48 w-full object-contain p-2" />
                           </button>
                         ))}
@@ -1217,7 +1251,7 @@ const ProjectSection = ({ isAdmin }: ProjectSectionProps) => {
                         {selectedProject.outputs.map((img, idx) => {
                           const isLongPage = isFullPageImage(selectedProject, img);
                           return (
-                            <button key={img} type="button" className={`overflow-hidden rounded-lg bg-gray-100 shadow-lg transition-all duration-300 hover:scale-[1.02] hover:shadow-xl dark:bg-gray-800 dark:hover:shadow-cyan-500/30 ${isLongPage ? 'col-span-2 md:col-span-1' : ''}`} onClick={() => openImageViewer(img, projectGalleryImages)}>
+                            <button key={img} type="button" className={`overflow-hidden rounded-lg bg-gray-100 shadow-lg transition-all duration-300 hover:scale-[1.02] hover:shadow-xl dark:bg-gray-800 dark:hover:shadow-cyan-500/30 ${isLongPage ? 'col-span-2 md:col-span-1' : ''}`} onClick={(event) => openImageViewer(event.currentTarget, img, projectGalleryImages)}>
                               <img src={img} alt={`${selectedProject.title} 화면 ${idx + 1}`} width={800} height={500} loading="lazy" decoding="async" className={`w-full ${isLongPage ? 'h-48 object-cover object-top' : 'h-48 object-contain p-2'}`} style={isLongPage ? { objectPosition: selectedProject.thumbnailPosition ?? 'top center' } : undefined} />
                             </button>
                           );
@@ -1229,7 +1263,7 @@ const ProjectSection = ({ isAdmin }: ProjectSectionProps) => {
                         {selectedProject.detailImages.map((img, idx) => {
                           const isLongPage = isFullPageImage(selectedProject, img);
                           return (
-                            <button key={img} type="button" className="overflow-hidden rounded-lg bg-gray-100 shadow-lg transition-all duration-300 hover:scale-[1.02] hover:shadow-xl dark:bg-gray-800 dark:hover:shadow-cyan-500/30" onClick={() => openImageViewer(img, projectGalleryImages)}>
+                            <button key={img} type="button" className="overflow-hidden rounded-lg bg-gray-100 shadow-lg transition-all duration-300 hover:scale-[1.02] hover:shadow-xl dark:bg-gray-800 dark:hover:shadow-cyan-500/30" onClick={(event) => openImageViewer(event.currentTarget, img, projectGalleryImages)}>
                               <img src={img} alt={`${selectedProject.title} 상세 화면 ${idx + 1}`} width={800} height={500} loading="lazy" decoding="async" className={`w-full ${isLongPage ? 'h-72 object-cover object-top' : 'h-56 object-contain p-2'}`} style={isLongPage ? { objectPosition: selectedProject.thumbnailPosition ?? 'top center' } : undefined} />
                             </button>
                           );
@@ -1316,6 +1350,11 @@ const ProjectSection = ({ isAdmin }: ProjectSectionProps) => {
         {selectedImage && (
           <motion.div
             key="image-lightbox"
+            ref={viewerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={language === 'ko' ? '프로젝트 이미지 확대 보기' : 'Expanded project image'}
+            tabIndex={-1}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -1324,7 +1363,7 @@ const ProjectSection = ({ isAdmin }: ProjectSectionProps) => {
             onTouchStart={handleViewerTouchStart}
             onTouchEnd={handleViewerTouchEnd}
             onTouchCancel={() => { viewerTouchStartRef.current = null; }}
-            onClick={() => { if (Date.now() >= viewerSwipeHandledUntilRef.current) setSelectedImage(null); }}
+            onClick={() => { if (Date.now() >= viewerSwipeHandledUntilRef.current) closeImageViewer(); }}
           >
             <button
               type="button"
@@ -1343,9 +1382,6 @@ const ProjectSection = ({ isAdmin }: ProjectSectionProps) => {
               <ArrowRight className="h-6 w-6" />
             </button>
             <motion.div
-              role="dialog"
-              aria-modal="true"
-              aria-label={language === 'ko' ? '프로젝트 이미지 확대 보기' : 'Expanded project image'}
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
@@ -1353,10 +1389,11 @@ const ProjectSection = ({ isAdmin }: ProjectSectionProps) => {
               className="relative max-w-5xl w-full max-h-[88vh] overflow-y-auto rounded-2xl bg-gray-950 p-3 shadow-2xl"
             >
               <button
+                ref={viewerCloseRef}
                 type="button"
                 aria-label={language === 'ko' ? '확대 이미지 닫기' : 'Close enlarged image'}
                 className="sticky top-0 z-10 ml-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-gray-900 shadow-lg hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
-                onClick={() => setSelectedImage(null)}
+                onClick={closeImageViewer}
               >
                 <X className="w-6 h-6" />
               </button>
