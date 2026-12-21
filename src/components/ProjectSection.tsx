@@ -1046,7 +1046,7 @@ const ProjectSection = ({ isAdmin, publicProjects, publicProjectsError, onRetryP
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={closeProjectDetails}
-            className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 backdrop-blur-sm"
+            className="fixed left-0 top-0 z-50 flex h-screen w-screen items-center justify-center bg-black/50 p-4 backdrop-blur-sm supports-[height:100dvh]:h-[100dvh]"
           >
             <motion.div
               ref={modalRef}
@@ -1062,261 +1062,264 @@ const ProjectSection = ({ isAdmin, publicProjects, publicProjectsError, onRetryP
               onClick={(e) => e.stopPropagation()}
               onTouchStart={handleModalTouchStart}
               onTouchEnd={handleModalTouchEnd}
-              className="relative max-w-3xl w-full max-h-[90vh] overflow-y-auto rounded-2xl p-8 backdrop-blur-xl bg-[rgba(255,253,248,0.75)] border border-[rgba(222,206,182,0.85)] shadow-[0_28px_80px_rgba(94,72,47,0.20)] dark:bg-slate-900/30 dark:border-white/10 dark:shadow-none"
+              className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[rgba(222,206,182,0.85)] bg-[rgba(255,253,248,0.75)] shadow-[0_28px_80px_rgba(94,72,47,0.20)] backdrop-blur-xl supports-[height:100dvh]:max-h-[90dvh] dark:border-white/10 dark:bg-slate-900/30 dark:shadow-none"
             >
-              {/* 닫기 버튼 */}
-              <button
-                ref={modalCloseRef}
-                type="button"
-                aria-label={language === 'ko' ? '프로젝트 상세 닫기' : 'Close project details'}
-                onClick={closeProjectDetails}
-                className="absolute right-6 top-6 flex h-11 w-11 items-center justify-center rounded-lg transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 dark:hover:bg-white/10"
-              >
-                <X className="w-6 h-6 text-gray-900 dark:text-white" />
-              </button>
+              <div className="relative min-h-0 overflow-y-auto overscroll-contain p-5 sm:p-8">
+                {/* 닫기 버튼 */}
+                <button
+                  ref={modalCloseRef}
+                  type="button"
+                  aria-label={language === 'ko' ? '프로젝트 상세 닫기' : 'Close project details'}
+                  onClick={closeProjectDetails}
+                  className="absolute right-3 top-3 z-10 flex h-11 w-11 items-center justify-center rounded-lg transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 dark:hover:bg-white/10 sm:right-6 sm:top-6"
+                >
+                  <X className="w-6 h-6 text-gray-900 dark:text-white" />
+                </button>
 
-              {/* 모달 헤더 */}
-              <div className="mb-8">
-                {selectedProject.visualType === 'chart' && (selectedProject.chartPoints?.length ?? 0) > 0 ? (
-                  <div className="mb-6 h-72 w-full overflow-hidden rounded-xl border border-cyan-200/70 bg-white/70 p-2 dark:border-cyan-400/15 dark:bg-slate-950/40">
-                    <ProjectLineChart key={selectedProject.id} points={selectedProject.chartPoints ?? []} animated />
+                {/* 모달 헤더 */}
+                <div className="mb-8">
+                  {selectedProject.visualType === 'chart' && (selectedProject.chartPoints?.length ?? 0) > 0 ? (
+                    <div className="mb-6 h-72 w-full overflow-hidden rounded-xl border border-cyan-200/70 bg-white/70 p-2 dark:border-cyan-400/15 dark:bg-slate-950/40">
+                      <ProjectLineChart key={selectedProject.id} points={selectedProject.chartPoints ?? []} animated />
+                    </div>
+                  ) : selectedProject.image && (
+                    <button type="button" aria-label={`${selectedProject.title} 대표 이미지 확대 보기`} className="mb-6 block h-64 w-full overflow-hidden rounded-xl" onClick={(event) => openImageViewer(event.currentTarget, selectedProject.image)}>
+                      <img
+                        src={selectedProject.image}
+                        alt={selectedProject.title}
+                        width={1600}
+                        height={1000}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-full w-full cursor-zoom-in object-cover"
+                        style={{
+                          objectFit: selectedProject.thumbnailFit ?? 'cover',
+                          objectPosition: selectedProject.thumbnailPosition ?? 'center',
+                          transform: `scale(${selectedProject.thumbnailScale ?? 1})`,
+                          transformOrigin: 'center',
+                        }}
+                      />
+                    </button>
+                  )}
+                  <div className="flex flex-col items-start gap-3 mb-4 sm:flex-row sm:items-center sm:justify-between">
+                    <h2 id="project-modal-title" className="text-4xl font-bold text-gray-900 dark:text-white">
+                      {selectedDisplayTitle}
+                    </h2>
+                    <span
+                      className={`inline-flex shrink-0 text-sm font-bold px-4 py-2 rounded-full whitespace-nowrap ${
+                        categoryMeta[selectedProject.category].badgeClass
+                      }`}
+                    >
+                      {categoryLabel(selectedProject.category)}
+                    </span>
                   </div>
-                ) : selectedProject.image && (
-                  <button type="button" aria-label={`${selectedProject.title} 대표 이미지 확대 보기`} className="mb-6 block h-64 w-full overflow-hidden rounded-xl" onClick={(event) => openImageViewer(event.currentTarget, selectedProject.image)}>
-                    <img
-                      src={selectedProject.image}
-                      alt={selectedProject.title}
-                      width={1600}
-                      height={1000}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-full w-full cursor-zoom-in object-cover"
-                      style={{
-                        objectFit: selectedProject.thumbnailFit ?? 'cover',
-                        objectPosition: selectedProject.thumbnailPosition ?? 'center',
-                        transform: `scale(${selectedProject.thumbnailScale ?? 1})`,
-                        transformOrigin: 'center',
-                      }}
-                    />
-                  </button>
-                )}
-                <div className="flex flex-col items-start gap-3 mb-4 sm:flex-row sm:items-center sm:justify-between">
-                  <h2 id="project-modal-title" className="text-4xl font-bold text-gray-900 dark:text-white">
-                    {selectedDisplayTitle}
-                  </h2>
-                  <span
-                    className={`inline-flex shrink-0 text-sm font-bold px-4 py-2 rounded-full whitespace-nowrap ${
-                      categoryMeta[selectedProject.category].badgeClass
-                    }`}
-                  >
-                    {categoryLabel(selectedProject.category)}
-                  </span>
                 </div>
-              </div>
 
-              {/* 모달 콘텐츠 */}
-              <div className="space-y-8">
-                {language === 'ko' && (caseStudySummary.length > 0 || selectedCaseStudy?.keyOutcome) && (
-                  <section className="rounded-2xl border border-slate-200/80 bg-white/65 p-5 shadow-sm dark:border-white/10 dark:bg-white/5 sm:p-6">
-                    <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
-                      {caseStudySummary.map(([label, value]) => (
-                        <div key={label} className={label === '담당' ? 'sm:col-span-2' : ''}>
-                          <dt className="mb-1 text-xs font-bold uppercase tracking-[0.16em] text-cyan-600 dark:text-cyan-300">{label}</dt>
-                          <dd className="leading-relaxed text-gray-800 dark:text-gray-200">{value}</dd>
-                        </div>
-                      ))}
-                      {selectedCaseStudy?.keyOutcome && (
-                        <div className="border-t border-slate-200/80 pt-5 dark:border-white/10 sm:col-span-2">
-                          <dt className="mb-1 text-xs font-bold uppercase tracking-[0.16em] text-cyan-600 dark:text-cyan-300">{language === 'ko' ? '핵심 성과' : 'Key Outcome'}</dt>
-                          <dd className="font-semibold leading-relaxed text-gray-900 dark:text-white">{selectedCaseStudy.keyOutcome}</dd>
-                        </div>
-                      )}
-                    </dl>
-                  </section>
-                )}
-
-                {selectedDetailText('description') && (
-                  <p className="whitespace-pre-wrap text-lg leading-relaxed text-gray-700 dark:text-gray-300">
-                    {selectedDetailText('description')}
-                  </p>
-                )}
-
-                <section>
-                  <p className="mb-2 text-sm font-bold tracking-[0.18em] text-cyan-600 dark:text-cyan-300">01</p>
-                  <h3 className="mb-3 text-2xl font-bold text-gray-900 dark:text-white">{language === 'ko' ? '프로젝트 배경과 문제' : 'Background & Problem'}</h3>
-                  <p className="leading-relaxed text-gray-700 dark:text-gray-300">{selectedDetailText('overview')}</p>
-                </section>
-
-                <section>
-                  <p className="mb-2 text-sm font-bold tracking-[0.18em] text-cyan-600 dark:text-cyan-300">02</p>
-                  <h3 className="mb-3 text-2xl font-bold text-gray-900 dark:text-white">{language === 'ko' ? '목표' : 'Goal'}</h3>
-                  <p className="leading-relaxed text-gray-700 dark:text-gray-300">{selectedDetailText('goal')}</p>
-                </section>
-
-                {language === 'ko' && (selectedCaseStudy?.role || Boolean(selectedCaseStudy?.responsibilities?.length)) && (
-                  <section>
-                    <p className="mb-2 text-sm font-bold tracking-[0.18em] text-cyan-600 dark:text-cyan-300">03</p>
-                    <h3 className="mb-3 text-2xl font-bold text-gray-900 dark:text-white">{language === 'ko' ? '나의 역할' : 'My Role'}</h3>
-                    {selectedCaseStudy?.role && <p className="mb-4 font-semibold leading-relaxed text-gray-800 dark:text-gray-200">{selectedCaseStudy.role}</p>}
-                    {selectedCaseStudy?.responsibilities && (
-                      <ul className="grid gap-3 sm:grid-cols-2">
-                        {selectedCaseStudy.responsibilities.map((item) => (
-                          <li key={item} className="rounded-xl border border-slate-200/80 bg-white/60 p-4 leading-relaxed text-gray-700 dark:border-white/10 dark:bg-white/5 dark:text-gray-300">{item}</li>
+                {/* 모달 콘텐츠 */}
+                <div className="space-y-8">
+                  {language === 'ko' && (caseStudySummary.length > 0 || selectedCaseStudy?.keyOutcome) && (
+                    <section className="rounded-2xl border border-slate-200/80 bg-white/65 p-5 shadow-sm dark:border-white/10 dark:bg-white/5 sm:p-6">
+                      <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
+                        {caseStudySummary.map(([label, value]) => (
+                          <div key={label} className={label === '담당' ? 'sm:col-span-2' : ''}>
+                            <dt className="mb-1 text-xs font-bold uppercase tracking-[0.16em] text-cyan-600 dark:text-cyan-300">{label}</dt>
+                            <dd className="leading-relaxed text-gray-800 dark:text-gray-200">{value}</dd>
+                          </div>
                         ))}
-                      </ul>
-                    )}
-                  </section>
-                )}
+                        {selectedCaseStudy?.keyOutcome && (
+                          <div className="border-t border-slate-200/80 pt-5 dark:border-white/10 sm:col-span-2">
+                            <dt className="mb-1 text-xs font-bold uppercase tracking-[0.16em] text-cyan-600 dark:text-cyan-300">{language === 'ko' ? '핵심 성과' : 'Key Outcome'}</dt>
+                            <dd className="font-semibold leading-relaxed text-gray-900 dark:text-white">{selectedCaseStudy.keyOutcome}</dd>
+                          </div>
+                        )}
+                      </dl>
+                    </section>
+                  )}
 
-                {language === 'ko' && selectedCaseStudy?.features && selectedCaseStudy.features.length > 0 && (
-                  <section>
-                    <p className="mb-2 text-sm font-bold tracking-[0.18em] text-cyan-600 dark:text-cyan-300">04</p>
-                    <h3 className="mb-4 text-2xl font-bold text-gray-900 dark:text-white">{language === 'ko' ? '핵심 기능' : 'Key Features'}</h3>
-                    <ul className="grid gap-3 sm:grid-cols-2">
-                      {selectedCaseStudy.features.map((feature) => (
-                        <li key={feature} className="flex gap-3 rounded-xl bg-slate-100/80 p-4 leading-relaxed text-gray-700 dark:bg-white/5 dark:text-gray-300">
-                          <span aria-hidden="true" className="font-bold text-cyan-500">✓</span>
-                          <span>{feature}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                )}
+                  {selectedDetailText('description') && (
+                    <p className="whitespace-pre-wrap text-lg leading-relaxed text-gray-700 dark:text-gray-300">
+                      {selectedDetailText('description')}
+                    </p>
+                  )}
 
-                {language === 'ko' && (Boolean(selectedCaseStudy?.decisions?.length) || challengePairs.length > 0 || Boolean(selectedProject.challengeImages?.length)) && (
                   <section>
-                    <p className="mb-2 text-sm font-bold tracking-[0.18em] text-cyan-600 dark:text-cyan-300">05</p>
-                    <h3 className="mb-4 text-2xl font-bold text-gray-900 dark:text-white">{language === 'ko' ? '기술적·디자인적 의사결정' : 'Technical & Design Decisions'}</h3>
-                    {selectedCaseStudy?.decisions && selectedCaseStudy.decisions.length > 0 && (
-                      <ul className="mb-6 space-y-3">
-                        {selectedCaseStudy.decisions.map((decision) => (
-                          <li key={decision} className="flex gap-3 leading-relaxed text-gray-700 dark:text-gray-300">
-                            <span aria-hidden="true" className="mt-1 shrink-0 font-bold text-cyan-500">→</span>
-                            <span>{decision}</span>
+                    <p className="mb-2 text-sm font-bold tracking-[0.18em] text-cyan-600 dark:text-cyan-300">01</p>
+                    <h3 className="mb-3 text-2xl font-bold text-gray-900 dark:text-white">{language === 'ko' ? '프로젝트 배경과 문제' : 'Background & Problem'}</h3>
+                    <p className="leading-relaxed text-gray-700 dark:text-gray-300">{selectedDetailText('overview')}</p>
+                  </section>
+
+                  <section>
+                    <p className="mb-2 text-sm font-bold tracking-[0.18em] text-cyan-600 dark:text-cyan-300">02</p>
+                    <h3 className="mb-3 text-2xl font-bold text-gray-900 dark:text-white">{language === 'ko' ? '목표' : 'Goal'}</h3>
+                    <p className="leading-relaxed text-gray-700 dark:text-gray-300">{selectedDetailText('goal')}</p>
+                  </section>
+
+                  {language === 'ko' && (selectedCaseStudy?.role || Boolean(selectedCaseStudy?.responsibilities?.length)) && (
+                    <section>
+                      <p className="mb-2 text-sm font-bold tracking-[0.18em] text-cyan-600 dark:text-cyan-300">03</p>
+                      <h3 className="mb-3 text-2xl font-bold text-gray-900 dark:text-white">{language === 'ko' ? '나의 역할' : 'My Role'}</h3>
+                      {selectedCaseStudy?.role && <p className="mb-4 font-semibold leading-relaxed text-gray-800 dark:text-gray-200">{selectedCaseStudy.role}</p>}
+                      {selectedCaseStudy?.responsibilities && (
+                        <ul className="grid gap-3 sm:grid-cols-2">
+                          {selectedCaseStudy.responsibilities.map((item) => (
+                            <li key={item} className="rounded-xl border border-slate-200/80 bg-white/60 p-4 leading-relaxed text-gray-700 dark:border-white/10 dark:bg-white/5 dark:text-gray-300">{item}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </section>
+                  )}
+
+                  {language === 'ko' && selectedCaseStudy?.features && selectedCaseStudy.features.length > 0 && (
+                    <section>
+                      <p className="mb-2 text-sm font-bold tracking-[0.18em] text-cyan-600 dark:text-cyan-300">04</p>
+                      <h3 className="mb-4 text-2xl font-bold text-gray-900 dark:text-white">{language === 'ko' ? '핵심 기능' : 'Key Features'}</h3>
+                      <ul className="grid gap-3 sm:grid-cols-2">
+                        {selectedCaseStudy.features.map((feature) => (
+                          <li key={feature} className="flex gap-3 rounded-xl bg-slate-100/80 p-4 leading-relaxed text-gray-700 dark:bg-white/5 dark:text-gray-300">
+                            <span aria-hidden="true" className="font-bold text-cyan-500">✓</span>
+                            <span>{feature}</span>
                           </li>
                         ))}
                       </ul>
-                    )}
-                    {challengePairs.length > 0 && (
-                      <div className="grid gap-4">
-                        {challengePairs.map(({ challenge, solution }, index) => (
-                          <article key={`${challenge}-${index}`} className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white/65 dark:border-white/10 dark:bg-white/5">
-                            <div className="p-5 sm:p-6">
-                              <p className="mb-3 text-xs font-bold tracking-[0.16em] text-amber-600 dark:text-amber-300">CHALLENGE {String(index + 1).padStart(2, '0')}</p>
-                              <p className="leading-relaxed text-gray-800 dark:text-gray-200">{challenge}</p>
-                            </div>
-                            {solution && (
-                              <div className="border-t border-slate-200/80 bg-cyan-50/60 p-5 dark:border-white/10 dark:bg-cyan-500/5 sm:p-6">
-                                <p className="mb-3 text-xs font-bold tracking-[0.16em] text-cyan-700 dark:text-cyan-300">SOLUTION</p>
-                                <p className="leading-relaxed text-gray-700 dark:text-gray-300">{solution}</p>
+                    </section>
+                  )}
+
+                  {language === 'ko' && (Boolean(selectedCaseStudy?.decisions?.length) || challengePairs.length > 0 || Boolean(selectedProject.challengeImages?.length)) && (
+                    <section>
+                      <p className="mb-2 text-sm font-bold tracking-[0.18em] text-cyan-600 dark:text-cyan-300">05</p>
+                      <h3 className="mb-4 text-2xl font-bold text-gray-900 dark:text-white">{language === 'ko' ? '기술적·디자인적 의사결정' : 'Technical & Design Decisions'}</h3>
+                      {selectedCaseStudy?.decisions && selectedCaseStudy.decisions.length > 0 && (
+                        <ul className="mb-6 space-y-3">
+                          {selectedCaseStudy.decisions.map((decision) => (
+                            <li key={decision} className="flex gap-3 leading-relaxed text-gray-700 dark:text-gray-300">
+                              <span aria-hidden="true" className="mt-1 shrink-0 font-bold text-cyan-500">→</span>
+                              <span>{decision}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {challengePairs.length > 0 && (
+                        <div className="grid gap-4">
+                          {challengePairs.map(({ challenge, solution }, index) => (
+                            <article key={`${challenge}-${index}`} className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white/65 dark:border-white/10 dark:bg-white/5">
+                              <div className="p-5 sm:p-6">
+                                <p className="mb-3 text-xs font-bold tracking-[0.16em] text-amber-600 dark:text-amber-300">CHALLENGE {String(index + 1).padStart(2, '0')}</p>
+                                <p className="leading-relaxed text-gray-800 dark:text-gray-200">{challenge}</p>
                               </div>
-                            )}
-                          </article>
-                        ))}
-                      </div>
-                    )}
-                    {selectedProject.challengeImages && selectedProject.challengeImages.length > 0 && (
-                      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        {selectedProject.challengeImages.map((img, idx) => (
-                          <button key={img} type="button" className="overflow-hidden rounded-lg bg-gray-100 shadow-lg transition-all duration-300 hover:scale-[1.02] hover:shadow-xl dark:bg-gray-800 dark:hover:shadow-cyan-500/30" onClick={(event) => openImageViewer(event.currentTarget, img)}>
-                            <img src={img} alt={`문제 해결 과정 ${idx + 1}`} width={800} height={500} loading="lazy" decoding="async" className="h-48 w-full object-contain p-2" />
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </section>
-                )}
-
-                {language === 'ko' && selectedCaseStudy?.results && selectedCaseStudy.results.length > 0 && (
-                  <section>
-                    <p className="mb-2 text-sm font-bold tracking-[0.18em] text-cyan-600 dark:text-cyan-300">06</p>
-                    <h3 className="mb-4 text-2xl font-bold text-gray-900 dark:text-white">{language === 'ko' ? '결과와 성과' : 'Results & Outcomes'}</h3>
-                    <ul className="space-y-3 rounded-2xl border border-cyan-200/70 bg-cyan-50/55 p-5 dark:border-cyan-400/15 dark:bg-cyan-500/5 sm:p-6">
-                      {selectedCaseStudy.results.map((result) => (
-                        <li key={result} className="flex gap-3 leading-relaxed text-gray-700 dark:text-gray-300">
-                          <span aria-hidden="true" className="shrink-0 font-bold text-cyan-600 dark:text-cyan-300">•</span>
-                          <span>{result}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                )}
-
-                {((selectedProject.outputs?.length ?? 0) > 0 || (selectedProject.detailImages?.length ?? 0) > 0) && (
-                  <section>
-                    <p className="mb-2 text-sm font-bold tracking-[0.18em] text-cyan-600 dark:text-cyan-300">07</p>
-                    <h3 className="mb-4 text-2xl font-bold text-gray-900 dark:text-white">{language === 'ko' ? '프로젝트 갤러리' : 'Project Gallery'}</h3>
-                    {selectedProject.outputs && selectedProject.outputs.length > 0 && (
-                      <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-                        {selectedProject.outputs.map((img, idx) => {
-                          const isLongPage = isFullPageImage(selectedProject, img);
-                          return (
-                            <button key={img} type="button" className={`overflow-hidden rounded-lg bg-gray-100 shadow-lg transition-all duration-300 hover:scale-[1.02] hover:shadow-xl dark:bg-gray-800 dark:hover:shadow-cyan-500/30 ${isLongPage ? 'col-span-2 md:col-span-1' : ''}`} onClick={(event) => openImageViewer(event.currentTarget, img, projectGalleryImages)}>
-                              <img src={img} alt={`${selectedProject.title} 화면 ${idx + 1}`} width={800} height={500} loading="lazy" decoding="async" className={`w-full ${isLongPage ? 'h-48 object-cover object-top' : 'h-48 object-contain p-2'}`} style={isLongPage ? { objectPosition: selectedProject.thumbnailPosition ?? 'top center' } : undefined} />
+                              {solution && (
+                                <div className="border-t border-slate-200/80 bg-cyan-50/60 p-5 dark:border-white/10 dark:bg-cyan-500/5 sm:p-6">
+                                  <p className="mb-3 text-xs font-bold tracking-[0.16em] text-cyan-700 dark:text-cyan-300">SOLUTION</p>
+                                  <p className="leading-relaxed text-gray-700 dark:text-gray-300">{solution}</p>
+                                </div>
+                              )}
+                            </article>
+                          ))}
+                        </div>
+                      )}
+                      {selectedProject.challengeImages && selectedProject.challengeImages.length > 0 && (
+                        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                          {selectedProject.challengeImages.map((img, idx) => (
+                            <button key={img} type="button" className="overflow-hidden rounded-lg bg-gray-100 shadow-lg transition-all duration-300 hover:scale-[1.02] hover:shadow-xl dark:bg-gray-800 dark:hover:shadow-cyan-500/30" onClick={(event) => openImageViewer(event.currentTarget, img)}>
+                              <img src={img} alt={`문제 해결 과정 ${idx + 1}`} width={800} height={500} loading="lazy" decoding="async" className="h-48 w-full object-contain p-2" />
                             </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                    {selectedProject.detailImages && selectedProject.detailImages.length > 0 && (
-                      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        {selectedProject.detailImages.map((img, idx) => {
-                          const isLongPage = isFullPageImage(selectedProject, img);
-                          return (
-                            <button key={img} type="button" className="overflow-hidden rounded-lg bg-gray-100 shadow-lg transition-all duration-300 hover:scale-[1.02] hover:shadow-xl dark:bg-gray-800 dark:hover:shadow-cyan-500/30" onClick={(event) => openImageViewer(event.currentTarget, img, projectGalleryImages)}>
-                              <img src={img} alt={`${selectedProject.title} 상세 화면 ${idx + 1}`} width={800} height={500} loading="lazy" decoding="async" className={`w-full ${isLongPage ? 'h-72 object-cover object-top' : 'h-56 object-contain p-2'}`} style={isLongPage ? { objectPosition: selectedProject.thumbnailPosition ?? 'top center' } : undefined} />
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </section>
-                )}
+                          ))}
+                        </div>
+                      )}
+                    </section>
+                  )}
 
-                <section>
-                  <p className="mb-2 text-sm font-bold tracking-[0.18em] text-cyan-600 dark:text-cyan-300">08</p>
-                  <h3 className="mb-4 text-2xl font-bold text-gray-900 dark:text-white">{language === 'ko' ? (selectedProject.category === 'design' ? '도구와 제작 과정' : '기술 스택') : (selectedProject.category === 'design' ? 'Tools & Process' : 'Tech Stack')}</h3>
-                  <div className="flex flex-wrap gap-3">
-                    {selectedProject.stack.map((tech) => (
-                      <span key={tech} className="rounded-lg bg-blue-500/20 px-4 py-2 text-sm font-semibold text-blue-600 dark:text-cyan-400">{tech.replace(/^#+/, '')}</span>
-                    ))}
-                  </div>
-                </section>
+                  {language === 'ko' && selectedCaseStudy?.results && selectedCaseStudy.results.length > 0 && (
+                    <section>
+                      <p className="mb-2 text-sm font-bold tracking-[0.18em] text-cyan-600 dark:text-cyan-300">06</p>
+                      <h3 className="mb-4 text-2xl font-bold text-gray-900 dark:text-white">{language === 'ko' ? '결과와 성과' : 'Results & Outcomes'}</h3>
+                      <ul className="space-y-3 rounded-2xl border border-cyan-200/70 bg-cyan-50/55 p-5 dark:border-cyan-400/15 dark:bg-cyan-500/5 sm:p-6">
+                        {selectedCaseStudy.results.map((result) => (
+                          <li key={result} className="flex gap-3 leading-relaxed text-gray-700 dark:text-gray-300">
+                            <span aria-hidden="true" className="shrink-0 font-bold text-cyan-600 dark:text-cyan-300">•</span>
+                            <span>{result}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  )}
 
-                {(selectedProject.sections ?? []).map((section) => (
-                  <section key={section.id}>
-                    <h3 className="mb-3 text-2xl font-bold text-gray-900 dark:text-white">{section.title}</h3>
-                    <p className="whitespace-pre-wrap leading-relaxed text-gray-700 dark:text-gray-300">{section.content}</p>
-                  </section>
-                ))}
+                  {((selectedProject.outputs?.length ?? 0) > 0 || (selectedProject.detailImages?.length ?? 0) > 0) && (
+                    <section>
+                      <p className="mb-2 text-sm font-bold tracking-[0.18em] text-cyan-600 dark:text-cyan-300">07</p>
+                      <h3 className="mb-4 text-2xl font-bold text-gray-900 dark:text-white">{language === 'ko' ? '프로젝트 갤러리' : 'Project Gallery'}</h3>
+                      {selectedProject.outputs && selectedProject.outputs.length > 0 && (
+                        <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+                          {selectedProject.outputs.map((img, idx) => {
+                            const isLongPage = isFullPageImage(selectedProject, img);
+                            return (
+                              <button key={img} type="button" className={`overflow-hidden rounded-lg bg-gray-100 shadow-lg transition-all duration-300 hover:scale-[1.02] hover:shadow-xl dark:bg-gray-800 dark:hover:shadow-cyan-500/30 ${isLongPage ? 'col-span-2 md:col-span-1' : ''}`} onClick={(event) => openImageViewer(event.currentTarget, img, projectGalleryImages)}>
+                                <img src={img} alt={`${selectedProject.title} 화면 ${idx + 1}`} width={800} height={500} loading="lazy" decoding="async" className={`w-full ${isLongPage ? 'h-48 object-cover object-top' : 'h-48 object-contain p-2'}`} style={isLongPage ? { objectPosition: selectedProject.thumbnailPosition ?? 'top center' } : undefined} />
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                      {selectedProject.detailImages && selectedProject.detailImages.length > 0 && (
+                        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                          {selectedProject.detailImages.map((img, idx) => {
+                            const isLongPage = isFullPageImage(selectedProject, img);
+                            return (
+                              <button key={img} type="button" className="overflow-hidden rounded-lg bg-gray-100 shadow-lg transition-all duration-300 hover:scale-[1.02] hover:shadow-xl dark:bg-gray-800 dark:hover:shadow-cyan-500/30" onClick={(event) => openImageViewer(event.currentTarget, img, projectGalleryImages)}>
+                                <img src={img} alt={`${selectedProject.title} 상세 화면 ${idx + 1}`} width={800} height={500} loading="lazy" decoding="async" className={`w-full ${isLongPage ? 'h-72 object-cover object-top' : 'h-56 object-contain p-2'}`} style={isLongPage ? { objectPosition: selectedProject.thumbnailPosition ?? 'top center' } : undefined} />
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </section>
+                  )}
 
-                {language === 'ko' && selectedCaseStudy?.retrospective && (
                   <section>
-                    <p className="mb-2 text-sm font-bold tracking-[0.18em] text-cyan-600 dark:text-cyan-300">09</p>
-                    <h3 className="mb-3 text-2xl font-bold text-gray-900 dark:text-white">{language === 'ko' ? '회고와 다음 개선 사항' : 'Retrospective & Next Steps'}</h3>
-                    <p className="leading-relaxed text-gray-700 dark:text-gray-300">{selectedCaseStudy.retrospective}</p>
-                  </section>
-                )}
-
-                {selectedProject.projectLinks && selectedProject.projectLinks.length > 0 && (
-                  <section>
-                    <h3 className="mb-4 text-2xl font-bold text-gray-900 dark:text-white">{language === 'ko' ? '게시된 작업 보기' : 'Published Work'}</h3>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      {selectedProject.projectLinks.map((projectLink) => (
-                        <a key={projectLink.url} href={projectLink.url} target="_blank" rel="noopener noreferrer" className="group rounded-lg border border-slate-200/80 bg-white/70 p-4 text-left shadow-sm transition-all hover:border-cyan-400 hover:bg-white dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10">
-                          <div className="mb-2 flex items-start justify-between gap-3">
-                            <p className="text-sm font-bold leading-snug text-gray-900 dark:text-white">{projectLink.title}</p>
-                            <ExternalLink className="mt-0.5 h-4 w-4 shrink-0 text-cyan-500 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-                          </div>
-                          <p className="text-xs leading-relaxed text-gray-600 dark:text-gray-400">{projectLink.description}</p>
-                        </a>
+                    <p className="mb-2 text-sm font-bold tracking-[0.18em] text-cyan-600 dark:text-cyan-300">08</p>
+                    <h3 className="mb-4 text-2xl font-bold text-gray-900 dark:text-white">{language === 'ko' ? (selectedProject.category === 'design' ? '도구와 제작 과정' : '기술 스택') : (selectedProject.category === 'design' ? 'Tools & Process' : 'Tech Stack')}</h3>
+                    <div className="flex flex-wrap gap-3">
+                      {selectedProject.stack.map((tech) => (
+                        <span key={tech} className="rounded-lg bg-blue-500/20 px-4 py-2 text-sm font-semibold text-blue-600 dark:text-cyan-400">{tech.replace(/^#+/, '')}</span>
                       ))}
                     </div>
                   </section>
-                )}
 
-                {/* 하단 버튼 */}
-                <div className="flex gap-4 pt-6 border-t border-white/10">
+                  {(selectedProject.sections ?? []).map((section) => (
+                    <section key={section.id}>
+                      <h3 className="mb-3 text-2xl font-bold text-gray-900 dark:text-white">{section.title}</h3>
+                      <p className="whitespace-pre-wrap leading-relaxed text-gray-700 dark:text-gray-300">{section.content}</p>
+                    </section>
+                  ))}
+
+                  {language === 'ko' && selectedCaseStudy?.retrospective && (
+                    <section>
+                      <p className="mb-2 text-sm font-bold tracking-[0.18em] text-cyan-600 dark:text-cyan-300">09</p>
+                      <h3 className="mb-3 text-2xl font-bold text-gray-900 dark:text-white">{language === 'ko' ? '회고와 다음 개선 사항' : 'Retrospective & Next Steps'}</h3>
+                      <p className="leading-relaxed text-gray-700 dark:text-gray-300">{selectedCaseStudy.retrospective}</p>
+                    </section>
+                  )}
+
+                  {selectedProject.projectLinks && selectedProject.projectLinks.length > 0 && (
+                    <section>
+                      <h3 className="mb-4 text-2xl font-bold text-gray-900 dark:text-white">{language === 'ko' ? '게시된 작업 보기' : 'Published Work'}</h3>
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        {selectedProject.projectLinks.map((projectLink) => (
+                          <a key={projectLink.url} href={projectLink.url} target="_blank" rel="noopener noreferrer" className="group rounded-lg border border-slate-200/80 bg-white/70 p-4 text-left shadow-sm transition-all hover:border-cyan-400 hover:bg-white dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10">
+                            <div className="mb-2 flex items-start justify-between gap-3">
+                              <p className="text-sm font-bold leading-snug text-gray-900 dark:text-white">{projectLink.title}</p>
+                              <ExternalLink className="mt-0.5 h-4 w-4 shrink-0 text-cyan-500 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                            </div>
+                            <p className="text-xs leading-relaxed text-gray-600 dark:text-gray-400">{projectLink.description}</p>
+                          </a>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+                </div>
+              </div>
+
+              {(selectedProject.github || selectedProject.link) && (
+                <footer className="flex shrink-0 gap-3 border-t border-amber-900/15 bg-[#fffcf6] px-5 py-3 dark:border-white/10 dark:bg-slate-900 sm:px-8 sm:py-4">
                   {selectedProject.github && (
                     <a
                       href={selectedProject.github}
@@ -1324,7 +1327,7 @@ const ProjectSection = ({ isAdmin, publicProjects, publicProjectsError, onRetryP
                       rel="noopener noreferrer"
                       className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-gray-800 dark:bg-gray-700 text-white rounded-lg hover:bg-gray-900 dark:hover:bg-gray-600 transition-colors font-semibold"
                     >
-                      <Github className="w-5 h-5" />
+                      <Github className="h-5 w-5 shrink-0" />
                       GitHub
                     </a>
                   )}
@@ -1335,12 +1338,12 @@ const ProjectSection = ({ isAdmin, publicProjects, publicProjectsError, onRetryP
                       rel="noopener noreferrer"
                       className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-gradient-to-r from-blue-500 to-cyan-500 text-white rounded-lg hover:shadow-lg hover:shadow-blue-500/50 transition-all font-semibold"
                     >
-                      <ExternalLink className="w-5 h-5" />
+                      <ExternalLink className="h-5 w-5 shrink-0" />
                       {language === 'ko' ? '사이트 방문' : 'Visit Website'}
                     </a>
                   )}
-                </div>
-              </div>
+                </footer>
+              )}
             </motion.div>
           </motion.div>
         )}
